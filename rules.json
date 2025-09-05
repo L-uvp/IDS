@@ -1,0 +1,60 @@
+[
+  {
+  "id": 1,
+  "name": "HTTP Malware C2",
+  "description": "Detect malware calling back to /gate.php via POST",
+  "protocol": "http",
+  "patterns": [
+    { "field": "url", "match": "/gate.php" },
+    { "field": "method", "match": "POST" }
+  ]
+},
+  {
+    "id": 2,
+    "name": "Apache Struts Exploit",
+    "description": "Detect OGNL injection in Content-Type header",
+    "protocol": "http",
+    "patterns": [
+      { "field": "header:Content-Type", "regex": ".*\\$\\{.*\\}.*" }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Suspicious DNS Query",
+    "description": "Detect DNS lookups to suspicious TLDs",
+    "protocol": "dns",
+    "patterns": [
+       { "field": "query", "regex": ".*\\.(top|xyz|work|club|click|link|kim|buzz|party|info|gq|tk|cf|ml|ga)$" }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Suspicious TLS Domain",
+    "description": "Detect known bad TLS SNI domains",
+    "protocol": "tls",
+    "patterns": [
+      { "field": "sni", "regex": "(darkhost\\.net|malware-update\\.com|stealer-login\\.net|cryptominerpool\\.xyz|phish-portal\\.click|rat-control-panel\\.info)$" }
+    ] 
+},
+  {
+      "id": 5,
+      "name": "FTP Executable Upload",
+      "description": "Detect uploading EXE/DLL via FTP",
+      "protocol": "ftp",
+      "patterns": [
+        { "field": "command", "match": "PUT" },
+        { "field": "filename", "regex": ".*\\.(exe|dll)$" }
+      ]
+  },
+  {
+  "id": 6,
+  "name": "Base64 in HTTP Body",
+  "description": "Detect Base64-encoded strings in HTTP payloads",
+  "protocol": "http",
+  "patterns": [
+    { "field": "body", "regex": "([A-Za-z0-9+/]{20,}={0,2})" }
+  ]
+}
+
+
+]
