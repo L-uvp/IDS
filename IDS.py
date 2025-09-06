@@ -106,31 +106,27 @@ def parse_http_request(payload):
 
 
 def detect_http(packet):
-
-
-    if not packet.haslayer(IP) or not packet.haslayer(Raw):
+    if not packet.haslayer(IP) or not packet.haslayer(TCP) or not packet.haslayer(Raw):
         return
+
     try:
         payload = packet[Raw].load.decode(errors="ignore")
     except Exception:
         return
 
-    # Must be an HTTP request (server responses won't start with these)
+    # Only HTTP requests
     if not any(payload.startswith(m) for m in ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"]):
         return
+
+    # Extract HTTP request details
+    http_info = parse_http_request(payload)
+    headers = parse_http_headers(payload)
+    method = http_info.get("method", "")
+    url = http_info.get("url", "")
     
-    if TCP in packet and packet[TCP].dport == 80 and packet.haslayer(Raw):
-        http_info = parse_http_request(packet[Raw].load.decode(errors="ignore"))
-    # Now rules can check method, url, headers
-
-
-    first_line_parts = payload.split("\r\n", 1)[0].split()
-    method, url = (first_line_parts[0], first_line_parts[1]) if len(first_line_parts) >= 2 else ("", "")
-
-    # Separate body from headers
+    # Extract body
     parts = payload.split("\r\n\r\n", 1)
     body = parts[1] if len(parts) > 1 else ""
-    headers = parse_http_headers(payload)
 
     if DEBUG:
         print(f"[HTTP] {method} {url} ({len(body)} body bytes)")
@@ -138,41 +134,47 @@ def detect_http(packet):
     for rule in rules:
         if rule.get("protocol") != "http":
             continue
+
         match = True
         for p in rule.get("patterns", []):
             field = p.get("field", "")
+
             if field == "method":
                 if p.get("match") and p["match"] != method:
                     match = False
+
             elif field == "url":
-                # support either substring 'match' or 'regex'
                 if "match" in p and p["match"] not in url:
                     match = False
                 if "regex" in p and not re.search(p["regex"], url):
                     match = False
+
             elif field.startswith("header:"):
                 hname = field.split(":", 1)[1]
                 hv = headers.get(hname)
                 if hv is None:
                     match = False
                 else:
-                    # use search, not match (header injections usually not at index 0)
                     if "regex" in p and not re.search(p["regex"], hv):
                         match = False
                     if "match" in p and p["match"] != hv:
                         match = False
+
             elif field == "body":
                 if "regex" in p and not re.search(p["regex"], body):
                     match = False
                 if "match" in p and p["match"] not in body:
                     match = False
+
             else:
-                # Unknown field -> fail closed so you notice misconfigured rules
-                match = False
+                match = False  # Fail closed on unknown field
+
             if not match:
                 break
+
         if match:
             log_alert(rule, packet[IP].src, packet[IP].dst, payload[:120])
+
 
 # ------------------ DNS ------------------
 def detect_dns(packet):
@@ -194,43 +196,23 @@ def detect_dns(packet):
                 log_alert(rule, packet[IP].src, packet[IP].dst, f"Query: {query_name}")
 
 # ------------------ TLS ------------------
-def _extract_sni(packet):
-    """
-    Try to get SNI safely. Scapy TLS may not always decode on Windows.
-    Return None if not available.
-    """
-    if not HAVE_TLS:
-        return None
-    try:
-        if packet.haslayer(TLSClientHello):
-            ch = packet[TLSClientHello]
-            # Common attribute name in Scapy for SNI extension:
-            if hasattr(ch, "ext_servername") and ch.ext_servername:
-                try:
-                    return ch.ext_servername.decode(errors="ignore")
-                except Exception:
-                    return str(ch.ext_servername)
-    except Exception:
-        return None
-    return None
-
 def detect_tls(packet):
-    if not packet.haslayer(IP) or not packet.haslayer(TCP):
-        return
-    # Only client->server ClientHello will have SNI; ignore the rest quietly
-    sni = _extract_sni(packet)
-    if not sni:
+    if not packet.haslayer(IP) or not packet.haslayer(TCP) or not packet.haslayer(Raw):
         return
 
-    if DEBUG:
-        print(f"[TLS] SNI: {sni}")
+    payload = str(packet[Raw].load)  # Convert raw bytes to string for easy search
 
+    # Look for any of the suspicious domains in payload
     for rule in rules:
         if rule.get("protocol") != "tls":
             continue
         for p in rule.get("patterns", []):
-            if "regex" in p and re.search(p["regex"], sni, re.IGNORECASE):
-                log_alert(rule, packet[IP].src, packet[IP].dst, f"SNI: {sni}")
+            if p.get("field") == "sni" and "regex" in p:
+                # Search for the regex in payload
+                if re.search(p["regex"], payload, re.IGNORECASE):
+                    log_alert(rule, packet[IP].src, packet[IP].dst, f"SNI-like: {p['regex']}")
+
+
 
 # ------------------ FTP ------------------
 def detect_ftp(packet):

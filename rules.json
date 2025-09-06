@@ -1,14 +1,14 @@
 [
   {
-  "id": 1,
-  "name": "HTTP Malware C2",
-  "description": "Detect malware calling back to /gate.php via POST",
-  "protocol": "http",
-  "patterns": [
-    { "field": "url", "match": "/gate.php" },
-    { "field": "method", "match": "POST" }
-  ]
-},
+    "id": 1,
+    "name": "Test HTTP GET",
+    "description": "Detect simple HTTP GET /test request",
+    "protocol": "http",
+    "patterns": [
+      { "field": "method", "match": "GET" },
+      { "field": "url", "match": "/test" }
+    ]
+  },
   {
     "id": 2,
     "name": "Apache Struts Exploit",
@@ -28,14 +28,14 @@
     ]
   },
   {
-    "id": 4,
-    "name": "Suspicious TLS Domain",
-    "description": "Detect known bad TLS SNI domains",
-    "protocol": "tls",
-    "patterns": [
-      { "field": "sni", "regex": "(darkhost\\.net|malware-update\\.com|stealer-login\\.net|cryptominerpool\\.xyz|phish-portal\\.click|rat-control-panel\\.info)$" }
-    ] 
-},
+  "id": 4,
+  "name": "Suspicious TLS Domain",
+  "description": "Detect known bad TLS SNI domains",
+  "protocol": "tls",
+  "patterns": [
+    { "field": "sni", "regex": "(darkhost\\.net|malware-update\\.com|stealer-login\\.net|cryptominerpool\\.xyz|phish-portal\\.click|rat-control-panel\\.info)" }
+  ]
+  },
   {
       "id": 5,
       "name": "FTP Executable Upload",
